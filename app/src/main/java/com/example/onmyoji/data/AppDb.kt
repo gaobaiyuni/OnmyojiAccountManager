@@ -30,9 +30,28 @@ class AppDb(context: Context) : SQLiteOpenHelper(context, "onmyoji_manager.db", 
     fun setFlower(id:Long,value:Boolean) { writableDatabase.execSQL("UPDATE roles SET flower=? WHERE id=?", arrayOf(if(value)1 else 0,id)) }
     fun deleteRole(id:Long) { writableDatabase.delete("roles","id=?", arrayOf(id.toString())) }
     fun resources(roleId:Long):List<ResourceRow> = readableDatabase.rawQuery("SELECT * FROM resources WHERE role_id=? ORDER BY id DESC", arrayOf(roleId.toString())).use { c -> buildList { while(c.moveToNext()) add(ResourceRow(c.getLong(0),c.getLong(1),c.getString(2),c.getInt(3),c.getString(4),c.getString(5))) } }
+    private fun currentWeekKey(): String {
+        // ISO week starts on Monday; LocalDate.now() uses the device's local date.
+        val now = LocalDate.now()
+        val wf = WeekFields.ISO
+        return "${now.get(wf.weekBasedYear())}-W${now.get(wf.weekOfWeekBasedYear())}"
+    }
+
+    /** Historical totals for gems/stamina, plus this week's consignment cards. */
+    fun resourceTotals(roleId: Long): Triple<Int, Int, Int> {
+        val db = readableDatabase
+        fun total(sql: String, args: Array<String>): Int = db.rawQuery(sql, args).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+        val gems = total("SELECT COALESCE(SUM(amount),0) FROM resources WHERE role_id=? AND type='勾玉'", arrayOf(roleId.toString()))
+        val stamina = total("SELECT COALESCE(SUM(amount),0) FROM resources WHERE role_id=? AND type='体力'", arrayOf(roleId.toString()))
+        val cards = total("SELECT COALESCE(SUM(amount),0) FROM resources WHERE role_id=? AND type='寄售券' AND week_key=?", arrayOf(roleId.toString(), currentWeekKey()))
+        return Triple(gems, stamina, cards)
+    }
+
     fun addResource(roleId:Long,type:String,amount:Int):Boolean {
         if(amount<=0) return false
-        val now=LocalDate.now(); val wf=WeekFields.ISO; val week="${now.get(wf.weekBasedYear())}-W${now.get(wf.weekOfWeekBasedYear())}"
+        val now=LocalDate.now(); val week=currentWeekKey()
         if(type=="寄售券" && resources(roleId).any { it.type==type && it.weekKey==week }) return false
         val v=ContentValues().apply { put("role_id",roleId);put("type",type);put("amount",if(type=="寄售券")1000 else amount);put("date",now.toString());put("week_key",week) }
         return writableDatabase.insert("resources",null,v)!=-1L
@@ -53,10 +72,12 @@ class AppDb(context: Context) : SQLiteOpenHelper(context, "onmyoji_manager.db", 
     }
     fun updateShard(id:Long,amount:Int) { if(amount>=0) writableDatabase.execSQL("UPDATE shards SET amount=? WHERE id=?",arrayOf(amount,id)) }
     fun deleteShard(id:Long) { writableDatabase.delete("shards","id=?",arrayOf(id.toString())) }
-    fun allShards(rarity:String):List<Pair<String,Int>> = readableDatabase.rawQuery("SELECT name,SUM(amount) FROM shards WHERE rarity=? GROUP BY name ORDER BY name",arrayOf(rarity)).use { c -> buildList { while(c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
+    fun allShards(rarity:String):List<Pair<String,Int>> = readableDatabase.rawQuery("SELECT name,SUM(amount) FROM shards WHERE rarity=? AND amount>0 GROUP BY name ORDER BY name",arrayOf(rarity)).use { c -> buildList { while(c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
     fun shardsForName(rarity:String,name:String):List<Pair<Role,Int>> {
         val result=mutableListOf<Pair<Role,Int>>()
-        roles().forEach { r -> val amount=readableDatabase.rawQuery("SELECT COALESCE(SUM(amount),0) FROM shards WHERE role_id=? AND rarity=? AND name=?",arrayOf(r.id.toString(),rarity,name)).use { c-> if(c.moveToFirst()) c.getInt(0) else 0 }; if(amount>0) result.add(r to amount) }
+        readableDatabase.rawQuery("SELECT r.id,r.type,r.login,r.server,r.name,r.flower,s.amount FROM roles r JOIN shards s ON s.role_id=r.id WHERE s.rarity=? AND s.name=? AND s.amount>0 ORDER BY r.type,r.login,r.server",arrayOf(rarity,name)).use { c ->
+            while(c.moveToNext()) result.add(Role(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getInt(5)==1) to c.getInt(6))
+        }
         return result
     }
 }

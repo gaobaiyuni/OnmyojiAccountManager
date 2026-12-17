@@ -142,7 +142,19 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Resources(db:AppDb,role:Role?,refresh:Int,onRefresh:()->Unit,onNotice:(String)->Unit) {
     var type by remember{mutableStateOf("勾玉")};var amount by remember{mutableStateOf("100")};var editing by remember{mutableStateOf<ResourceRow?>(null)};var editValue by remember{mutableStateOf("")};var expanded by remember{mutableStateOf(true)}
     val rows=remember(role,refresh){role?.let{db.resources(it.id)}?: emptyList()}
+    val totals=remember(role,refresh){role?.let{db.resourceTotals(it.id)} ?: Triple(0,0,0)}
     LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        item {
+            CardBox {
+                SectionTitle("当前角色资源汇总", role?.let { "${it.name} · ${it.type} · ${it.login} · ${it.server}" } ?: "请先添加角色")
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp), modifier=Modifier.fillMaxWidth()) {
+                    Stat("勾玉累计", totals.first.toString(), Modifier.weight(1f))
+                    Stat("体力累计", totals.second.toString(), Modifier.weight(1f))
+                    Stat("本周寄售卡", totals.third.toString(), Modifier.weight(1f))
+                }
+                Text("寄售卡按游戏商店周期统计，每周一 00:00（手机本地时间）刷新。", color=Muted, fontSize=11.sp)
+            }
+        }
         item { CardBox { SectionTitle("资源管理",role?.let{"${it.type} · ${it.login} · ${it.server} · ${it.name}"}?:"请先添加角色")
             Row { listOf("勾玉","寄售券","体力").forEach{FilterChip(type==it,{type=it},label={Text(it)});Spacer(Modifier.width(4.dp))} }
             if(type=="寄售券") { Text("1,000 张",fontSize=26.sp,color=Gold,fontWeight=FontWeight.Bold);Text("固定登记 1000 张；每个角色每个 ISO 自然周最多一次。",color=Muted,fontSize=12.sp) } else Field("登记数量",amount,{amount=it})
@@ -166,7 +178,7 @@ class MainActivity : ComponentActivity() {
             Text("同一角色、同一稀有度、同一式神自动合并；SP 与 SSR 独立。",fontSize=11.sp,color=Muted)
         } }
         item { CardBox { Row(horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){SectionTitle("碎片库存明细","${rows.size} 种");TextButton(onClick={expanded=!expanded}){Text(if(expanded)"收起" else "展开")}} } }
-        if(expanded) items(rows){s->CardBox { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("${s.rarity} · ${s.name}",color=Ink,fontWeight=FontWeight.Bold);Text("${s.amount} 片",color=Gold,fontSize=20.sp,fontWeight=FontWeight.Bold)};TextButton(onClick={db.updateShard(s.id,(s.amount-1).coerceAtLeast(0));onRefresh()}){Text("−")};TextButton(onClick={db.updateShard(s.id,s.amount+1);onRefresh()}){Text("＋")};TextButton(onClick={editing=s;editValue=s.amount.toString()}){Text("编辑")};TextButton(onClick={db.deleteShard(s.id);onRefresh()}){Text("删除",color=Color(0xFFB34E55))}};if(editing?.id==s.id){Field("数量",editValue,{editValue=it});Row{TextButton(onClick={editValue.toIntOrNull()?.takeIf{it>=0}?.let{db.updateShard(s.id,it);onRefresh()};editing=null}){Text("保存")};TextButton(onClick={editing=null}){Text("取消")}}} } }
+        if(expanded) items(rows){s->CardBox { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("${s.rarity} · ${s.name}",color=Ink,fontWeight=FontWeight.Bold);Text("${s.amount} 片",color=Gold,fontSize=20.sp,fontWeight=FontWeight.Bold)};TextButton(onClick={if(s.amount<=1)db.deleteShard(s.id) else db.updateShard(s.id,s.amount-1);onRefresh()}){Text("−")};TextButton(onClick={db.updateShard(s.id,s.amount+1);onRefresh()}){Text("＋")};TextButton(onClick={editing=s;editValue=s.amount.toString()}){Text("编辑")};TextButton(onClick={db.deleteShard(s.id);onRefresh()}){Text("删除",color=Color(0xFFB34E55))}};if(editing?.id==s.id){Field("数量",editValue,{editValue=it});Row{TextButton(onClick={editValue.toIntOrNull()?.takeIf{it>=0}?.let{db.updateShard(s.id,it);onRefresh()};editing=null}){Text("保存")};TextButton(onClick={editing=null}){Text("取消")}}} } }
     }
 }
 
