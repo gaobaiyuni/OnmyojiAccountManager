@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -62,6 +63,8 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
             Shard(o.getString("id"),o.getString("roleId"),o.getString("rarity"),o.getString("name"),o.getInt("qty")) } }.getOrDefault(emptyList())
     }
     var roles by remember { mutableStateOf(parseRoles()) }
+    var floweredRoleIds by remember { mutableStateOf(load("floweredRoleIds")?.split("|")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()) }
+    var deleteTarget by remember { mutableStateOf<Role?>(null) }
     var resources by remember { mutableStateOf(parseResources()) }
     var shards by remember { mutableStateOf(parseShards()) }
     var selectedId by remember { mutableStateOf(roles.firstOrNull()?.id ?: "") }
@@ -84,6 +87,7 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
         val re=JSONArray(); resources.forEach { re.put(JSONObject().put("id",it.id).put("roleId",it.roleId).put("type",it.type).put("qty",it.qty).put("week",it.week)) }
         val sh=JSONArray(); shards.forEach { sh.put(JSONObject().put("id",it.id).put("roleId",it.roleId).put("rarity",it.rarity).put("name",it.name).put("qty",it.qty)) }
         save("roles",ra.toString()); save("resources",re.toString()); save("shards",sh.toString())
+        save("floweredRoleIds", floweredRoleIds.joinToString("|"))
     }
     val selected = roles.find { it.id == selectedId }
     val currentResources = resources.filter { it.roleId == selectedId }
@@ -124,7 +128,7 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
         }
     }
 
-    Scaffold(topBar={ TopAppBar(title={Text("阴阳师多账号管家")}) },
+    Scaffold(modifier = Modifier.blur(if (deleteTarget != null) 7.dp else 0.dp), topBar={ TopAppBar(title={Text("阴阳师多账号管家")}) },
         bottomBar={ NavigationBar { listOf("总览","账号管理","资源管理","碎片管理","跨账号汇总").forEach { p ->
             NavigationBarItem(selected=page==p,onClick={page=p;message=""},icon={},label={Text(p)})
         } } }) { padding ->
@@ -137,14 +141,23 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
                 "账号管理" -> {
                     Text("账号管理",style=MaterialTheme.typography.headlineSmall)
                     roles.forEach { r ->
-                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                            Text("${r.channel} · ${r.server} · ${r.name}",style=MaterialTheme.typography.titleMedium)
-                            Text(r.group)
-                            TextButton(onClick={
-                                roles=roles.filterNot{it.id==r.id};resources=resources.filterNot{it.roleId==r.id};shards=shards.filterNot{it.roleId==r.id}
-                                if(selectedId==r.id) selectedId=roles.firstOrNull()?.id.orEmpty()
-                                persist();message="角色及关联记录已删除"
-                            }) { Text("删除角色及关联记录") }
+                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.name, style=MaterialTheme.typography.titleMedium)
+                                    Text("${r.channel} · ${r.server}", style=MaterialTheme.typography.bodyMedium)
+                                    Text("账号分组：${r.group}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.secondary)
+                                }
+                                FilledTonalButton(onClick={
+                                    floweredRoleIds = if (r.id in floweredRoleIds) floweredRoleIds - r.id else floweredRoleIds + r.id
+                                    persist()
+                                }) { Text(if (r.id in floweredRoleIds) "★" else "☆") }
+                            }
+                            if (r.id in floweredRoleIds) Text("★ · 三花好友", color=MaterialTheme.colorScheme.primary, style=MaterialTheme.typography.labelMedium)
+                            else Text("未标记三花好友", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.labelSmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
+                                TextButton(onClick={deleteTarget=r}) { Text("删除角色", color=MaterialTheme.colorScheme.error) }
+                            }
                         } }
                     }
                     Text("添加角色",style=MaterialTheme.typography.titleMedium)
@@ -229,5 +242,30 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
             if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.primary)
             Text("本地预览版：数据保存在本机应用偏好存储中。卸载应用会清除数据。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         }
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("确认删除角色？") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${target.name} · ${target.channel} · ${target.server}", style = MaterialTheme.typography.titleSmall)
+                    Text("删除后将同时清除该角色的资源记录、SP / SSR 碎片库存和三花好友标记。此操作无法撤销。")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    roles = roles.filterNot { it.id == target.id }
+                    resources = resources.filterNot { it.roleId == target.id }
+                    shards = shards.filterNot { it.roleId == target.id }
+                    floweredRoleIds = floweredRoleIds - target.id
+                    if (selectedId == target.id) selectedId = roles.firstOrNull()?.id.orEmpty()
+                    persist()
+                    message = "角色及关联数据已删除"
+                    deleteTarget = null
+                }) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("取消") } }
+        )
     }
 }

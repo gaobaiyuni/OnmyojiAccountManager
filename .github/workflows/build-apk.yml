@@ -29,7 +29,7 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/OnmyojiAccountManager-v1.0-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/OnmyojiAccountManager-v1.1-build${{ github.run_number }}.apk"
           ls -lh dist
 
       - name: Upload APK artifact
@@ -42,10 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0-build${{ github.run_number }}"
+          TAG="v1.1-build${{ github.run_number }}"
           gh release create "$TAG" dist/*.apk \
             --repo "${{ github.repository }}" \
-            --title "阴阳师多账号管家 v1.0 (build ${{ github.run_number }})" \
+            --title "阴阳师多账号管家 v1.1 (build ${{ github.run_number }})" \
             --notes "自动构建产物：Android debug APK（可直接安装到手机测试）。" \
             --latest
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
