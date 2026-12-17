@@ -27,6 +27,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
+          mkdir -p signing
           echo "$KEYSTORE_B64" | base64 -d > signing/onmyoji-release.p12
           ls -l signing/onmyoji-release.p12
 
