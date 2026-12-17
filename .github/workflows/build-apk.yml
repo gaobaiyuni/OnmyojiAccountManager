@@ -24,12 +24,12 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/OnmyojiAccountManager-v1.2-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/OnmyojiAccountManager-v1.2.1-build${{ github.run_number }}.apk"
           ls -lh dist
 
       - name: Upload APK artifact
@@ -42,10 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2-build${{ github.run_number }}"
+          TAG="v1.2.1-build${{ github.run_number }}"
           gh release create "$TAG" dist/*.apk \
             --repo "${{ github.repository }}" \
-            --title "阴阳师多账号管家 v1.2 (build ${{ github.run_number }})" \
-            --notes "自动构建产物：Android debug APK（可直接安装到手机测试）。" \
+            --title "阴阳师多账号管家 v1.2.1 精简版 (build ${{ github.run_number }})" \
+            --notes "自动构建产物：Android 精简版 APK（debug 签名，R8 压缩，直接安装到手机测试）。" \
             --latest
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
