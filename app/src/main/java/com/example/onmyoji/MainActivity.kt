@@ -54,25 +54,28 @@ class MainActivity : ComponentActivity() {
                 Column { Text("ONMYOJI · COLLECTION",fontSize=10.sp,color=Muted,fontWeight=FontWeight.Bold); Text("阴阳师多账号管家",fontSize=22.sp,color=Ink,fontWeight=FontWeight.Bold); Text("雅致和风 · 轻盈紫金",fontSize=12.sp,color=Muted) }
                 Surface(color=Color(0xFFE4D5EC),shape=RoundedCornerShape(16.dp)){ Icon(Icons.Default.LocalFlorist,null,tint=Purple,modifier=Modifier.padding(13.dp).size(27.dp)) }
             }
-            Spacer(Modifier.height(12.dp))
-            CardBox {
-                Text("当前管理角色",fontSize=12.sp,color=Muted)
-                if(current!=null) {
-                    Text(current.name,fontSize=20.sp,color=Ink,fontWeight=FontWeight.Bold)
-                    Text("${current.type} · ${current.login} · ${current.server}",fontSize=12.sp,color=Muted)
-                    var expanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}) {
-                        OutlinedTextField(value="${current.type} · ${current.login} · ${current.server} · ${current.name}",onValueChange={},readOnly=true,modifier=Modifier.menuAnchor().fillMaxWidth(),trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded)})
-                        ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) { roles.forEach { r-> DropdownMenuItem(text={Text("${r.type} · ${r.login} · ${r.server} · ${r.name}")},onClick={selectedId=r.id;expanded=false}) } }
-                    }
-                } else Text("请先在账号管理中添加角色",color=Muted)
+            // 角色选择器只对需要按单角色查看/登记数据的资源、碎片模块显示。
+            if (page == "资源" || page == "碎片") {
+                Spacer(Modifier.height(12.dp))
+                CardBox {
+                    Text("当前管理角色",fontSize=12.sp,color=Muted)
+                    if(current!=null) {
+                        Text(current.name,fontSize=20.sp,color=Ink,fontWeight=FontWeight.Bold)
+                        Text("${current.type} · ${current.login} · ${current.server}",fontSize=12.sp,color=Muted)
+                        var expanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}) {
+                            OutlinedTextField(value="${current.type} · ${current.login} · ${current.server} · ${current.name}",onValueChange={},readOnly=true,modifier=Modifier.menuAnchor().fillMaxWidth(),trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded)})
+                            ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) { roles.forEach { r-> DropdownMenuItem(text={Text("${r.type} · ${r.login} · ${r.server} · ${r.name}")},onClick={selectedId=r.id;expanded=false}) } }
+                        }
+                    } else Text("请先在账号管理中添加角色",color=Muted)
+                }
             }
             if(notice.isNotBlank()) { Spacer(Modifier.height(7.dp)); Text(notice,color=Purple,fontSize=12.sp); }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f)) {
                 when(page) {
                     "总览" -> Overview(db,roles,refresh,onGo={page=it})
-                    "账号" -> Accounts(db,roles,{refresh++},{notice=it},{pendingDelete=it})
+                    "账号" -> Accounts(db,roles,refresh,{refresh++},{notice=it},{pendingDelete=it})
                     "资源" -> Resources(db,current,refresh,{refresh++},{notice=it})
                     "碎片" -> Shards(db,current,refresh,{refresh++},{notice=it})
                     else -> Summary(db,refresh)
@@ -178,7 +181,7 @@ class MainActivity : ComponentActivity() {
             Text("同一角色、同一稀有度、同一式神自动合并；SP 与 SSR 独立。",fontSize=11.sp,color=Muted)
         } }
         item { CardBox { Row(horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){SectionTitle("碎片库存明细","${rows.size} 种");TextButton(onClick={expanded=!expanded}){Text(if(expanded)"收起" else "展开")}} } }
-        if(expanded) items(rows){s->CardBox { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("${s.rarity} · ${s.name}",color=Ink,fontWeight=FontWeight.Bold);Text("${s.amount} 片",color=Gold,fontSize=20.sp,fontWeight=FontWeight.Bold)};TextButton(onClick={if(s.amount<=1)db.deleteShard(s.id) else db.updateShard(s.id,s.amount-1);onRefresh()}){Text("−")};TextButton(onClick={db.updateShard(s.id,s.amount+1);onRefresh()}){Text("＋")};TextButton(onClick={editing=s;editValue=s.amount.toString()}){Text("编辑")};TextButton(onClick={db.deleteShard(s.id);onRefresh()}){Text("删除",color=Color(0xFFB34E55))}};if(editing?.id==s.id){Field("数量",editValue,{editValue=it});Row{TextButton(onClick={editValue.toIntOrNull()?.takeIf{it>=0}?.let{db.updateShard(s.id,it);onRefresh()};editing=null}){Text("保存")};TextButton(onClick={editing=null}){Text("取消")}}} } }
+        if(expanded) items(rows){s->CardBox { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("${s.rarity} · ${s.name}",color=Ink,fontWeight=FontWeight.Bold);Text("${s.amount} 片",color=Gold,fontSize=20.sp,fontWeight=FontWeight.Bold)};TextButton(onClick={db.updateShard(s.id,(s.amount-1).coerceAtLeast(0));onRefresh()}){Text("−")};TextButton(onClick={db.updateShard(s.id,s.amount+1);onRefresh()}){Text("＋")};TextButton(onClick={editing=s;editValue=s.amount.toString()}){Text("编辑")};TextButton(onClick={db.deleteShard(s.id);onRefresh()}){Text("删除",color=Color(0xFFB34E55))}};if(editing?.id==s.id){Field("数量",editValue,{editValue=it});Row{TextButton(onClick={editValue.toIntOrNull()?.takeIf{it>=0}?.let{db.updateShard(s.id,it);onRefresh()};editing=null}){Text("保存")};TextButton(onClick={editing=null}){Text("取消")}}} } }
     }
 }
 
