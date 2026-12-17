@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 when(page) {
                     "总览" -> Overview(db,roles,refresh,onGo={page=it})
-                    "账号" -> Accounts(db,roles,refresh,{refresh++},{notice=it},{pendingDelete=it})
+                    "账号" -> Accounts(db,roles,{refresh++},{notice=it},{pendingDelete=it})
                     "资源" -> Resources(db,current,refresh,{refresh++},{notice=it})
                     "碎片" -> Shards(db,current,refresh,{refresh++},{notice=it})
                     else -> Summary(db,refresh)
