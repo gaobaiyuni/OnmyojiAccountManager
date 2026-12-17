@@ -17,6 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,8 +46,10 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(roles, selectedId) { if (selectedId==0L && roles.isNotEmpty()) selectedId=roles.first().id; if(roles.none{it.id==selectedId}) selectedId=roles.firstOrNull()?.id ?: 0L }
     val current = roles.firstOrNull { it.id==selectedId }
     var notice by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<Role?>(null) }
     MaterialTheme(colorScheme=lightColorScheme(primary=Purple,secondary=Gold,background=Page,surface=Color.White,onSurface=Ink)) {
-        Column(Modifier.fillMaxSize().background(Page).padding(14.dp)) {
+      Box(Modifier.fillMaxSize()) {
+        Column((Modifier.fillMaxSize().background(Page).padding(14.dp)).then(if(pendingDelete!=null) Modifier.blur(5.dp) else Modifier)) {
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Column { Text("ONMYOJI · COLLECTION",fontSize=10.sp,color=Muted,fontWeight=FontWeight.Bold); Text("阴阳师多账号管家",fontSize=22.sp,color=Ink,fontWeight=FontWeight.Bold); Text("雅致和风 · 轻盈紫金",fontSize=12.sp,color=Muted) }
                 Surface(color=Color(0xFFE4D5EC),shape=RoundedCornerShape(16.dp)){ Icon(Icons.Default.LocalFlorist,null,tint=Purple,modifier=Modifier.padding(13.dp).size(27.dp)) }
@@ -67,7 +72,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 when(page) {
                     "总览" -> Overview(db,roles,refresh,onGo={page=it})
-                    "账号" -> Accounts(db,roles,refresh,{refresh++},{notice=it})
+                    "账号" -> Accounts(db,roles,refresh,{refresh++},{notice=it},{pendingDelete=it})
                     "资源" -> Resources(db,current,refresh,{refresh++},{notice=it})
                     "碎片" -> Shards(db,current,refresh,{refresh++},{notice=it})
                     else -> Summary(db,refresh)
@@ -80,6 +85,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if(pendingDelete!=null) {
+            val target=pendingDelete!!
+            Dialog(onDismissRequest={pendingDelete=null}, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+                Surface(color=Color(0xFFFFFCFF),shape=RoundedCornerShape(24.dp),tonalElevation=8.dp,shadowElevation=18.dp,modifier=Modifier.fillMaxWidth(0.88f)) {
+                    Column(Modifier.padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Surface(color=Color(0xFFF0E5F5),shape=RoundedCornerShape(50.dp)) { Icon(Icons.Default.DeleteForever,null,tint=Color(0xFF9C5367),modifier=Modifier.padding(12.dp).size(28.dp)) }
+                        Text("确认删除角色？",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Ink)
+                        Text("即将删除「${target.name}」及其关联的资源记录、碎片库存和三花标记。此操作无法撤销。",fontSize=14.sp,color=Muted)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick={pendingDelete=null},modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp)) { Text("取消",color=Purple) }
+                            Button(onClick={db.deleteRole(target.id);if(selectedId==target.id)selectedId=0L;refresh++;pendingDelete=null;notice="角色及关联记录已删除"},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF9C5367)),shape=RoundedCornerShape(14.dp)) { Text("确认删除") }
+                        }
+                    }
+                }
+            }
+        }
+      }
     }
 }
 
@@ -102,17 +124,17 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Stat(title:String,value:String,modifier:Modifier=Modifier) { Card(modifier,colors=CardDefaults.cardColors(containerColor=Color.White),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE7DDED)),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){Text(title,color=Muted,fontSize=11.sp);Text(value,color=Gold,fontSize=24.sp,fontWeight=FontWeight.Bold)}} }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Accounts(db:AppDb,roles:List<Role>,refresh:Int,onRefresh:()->Unit,onNotice:(String)->Unit) {
+@Composable private fun Accounts(db:AppDb,roles:List<Role>,refresh:()->Unit,onNotice:(String)->Unit,onRequestDelete:(Role)->Unit) {
     var type by remember { mutableStateOf("官服") }; var login by remember { mutableStateOf("手机号A") }; var platform by remember { mutableStateOf("OPPO") }; var server by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }
     LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item { CardBox { SectionTitle("添加角色","同一登录标识下，一个区服只能创建一个角色")
             Row { FilterChip(type=="官服",{type="官服";login="手机号A"},label={Text("官服")});Spacer(Modifier.width(8.dp));FilterChip(type=="渠道服",{type="渠道服";login=platform},label={Text("渠道服")}) }
             if(type=="渠道服") { var expanded by remember{mutableStateOf(false)}; ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}){ OutlinedTextField(platform,{platform=it;login=it},Modifier.menuAnchor().fillMaxWidth(),label={Text("渠道平台")},readOnly=true);ExposedDropdownMenu(expanded,{expanded=false}){listOf("OPPO","4399","小米","华为","其他渠道").forEach{DropdownMenuItem(text={Text(it)},onClick={platform=it;login=it;expanded=false})}} } } else Field("手机号备注",login,{login=it})
             Field("区服名称",server,{server=it});Field("角色名称",name,{name=it})
-            Button(onClick={try{db.addRole(type,login.trim(),server.trim(),name.trim());server="";name="";onRefresh();onNotice("角色添加成功") }catch(_:Exception){onNotice("该登录标识下已经存在这个区服角色")}},enabled=login.isNotBlank()&&server.isNotBlank()&&name.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("＋ 添加角色")}
+            Button(onClick={try{db.addRole(type,login.trim(),server.trim(),name.trim());server="";name="";refresh();onNotice("角色添加成功") }catch(_:Exception){onNotice("该登录标识下已经存在这个区服角色")}},enabled=login.isNotBlank()&&server.isNotBlank()&&name.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("＋ 添加角色")}
         } }
         item { CardBox { SectionTitle("角色列表","角色删除会同步清理关联资源和碎片") } }
-        items(roles){r-> CardBox { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r.name,color=Ink,fontWeight=FontWeight.Bold);Text("${r.type} · ${r.login} · ${r.server}",fontSize=11.sp,color=Muted)};Text(if(r.flower)"★ 三花好友" else "普通角色",color=if(r.flower)Gold else Muted,fontSize=11.sp)};Row { OutlinedButton(onClick={db.setFlower(r.id,!r.flower);onRefresh()}){Text(if(r.flower)"取消标记" else "标记三花")};Spacer(Modifier.width(6.dp));TextButton(onClick={db.deleteRole(r.id);onRefresh();onNotice("角色及关联记录已删除")}){Text("删除",color=Color(0xFFB34E55))} } } }
+        items(roles){r-> CardBox { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r.name,color=Ink,fontWeight=FontWeight.Bold);Text("${r.type} · ${r.login} · ${r.server}",fontSize=11.sp,color=Muted)};Text(if(r.flower)"★ 三花好友" else "普通角色",color=if(r.flower)Gold else Muted,fontSize=11.sp)};Row { OutlinedButton(onClick={db.setFlower(r.id,!r.flower);refresh()}){Text(if(r.flower)"取消标记" else "标记三花")};Spacer(Modifier.width(6.dp));TextButton(onClick={onRequestDelete(r)}){Text("删除",color=Color(0xFFB34E55))} } } }
     }
 }
 
@@ -133,16 +155,14 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Shards(db:AppDb,role:Role?,refresh:Int,onRefresh:()->Unit,onNotice:(String)->Unit) {
-    var rarity by remember{mutableStateOf("SP")};var name by remember{mutableStateOf("不见岳")};var amount by remember{mutableStateOf("1")};var expanded by remember{mutableStateOf(true)};var editing by remember{mutableStateOf<ShardRow?>(null)};var editValue by remember{mutableStateOf("")}
+    var rarity by remember{mutableStateOf("SP")};var name by remember{mutableStateOf("")};var amount by remember{mutableStateOf("1")};var expanded by remember{mutableStateOf(true)};var editing by remember{mutableStateOf<ShardRow?>(null)};var editValue by remember{mutableStateOf("")}
     val rows=remember(role,refresh){role?.let{db.shards(it.id)}?: emptyList()}
     LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item { CardBox { SectionTitle("碎片管理",role?.let{"库存归属：${it.name} · ${it.type} · ${it.login} · ${it.server}"}?:"请先添加角色")
             Row { FilterChip(rarity=="SP",{rarity="SP"},label={Text("SP")});Spacer(Modifier.width(8.dp));FilterChip(rarity=="SSR",{rarity="SSR"},label={Text("SSR")}) }
-            val names=if(rarity=="SP") listOf("不见岳","因幡辉夜姬","鬼王酒吞童子") else listOf("不见岳")
-            var menu by remember{mutableStateOf(false)}
-            ExposedDropdownMenuBox(expanded=menu,onExpandedChange={menu=it}){OutlinedTextField(name,{name=it},Modifier.menuAnchor().fillMaxWidth(),label={Text("式神名称")},readOnly=true,trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(menu)});ExposedDropdownMenu(menu,{menu=false}){names.forEach{DropdownMenuItem(text={Text(it)},onClick={name=it;menu=false})}}}
+            OutlinedTextField(value=name,onValueChange={name=it},modifier=Modifier.fillMaxWidth(),label={Text("式神名称")},placeholder={Text("请输入式神名称")},singleLine=true)
             Field("碎片数量",amount,{amount=it})
-            Button(onClick={try{db.addShard(role!!.id,rarity,name,amount.toInt());onRefresh();onNotice("碎片已添加，已有库存会自动累加")}catch(_:Exception){onNotice("请输入有效的正整数")}},enabled=role!=null&&(amount.toIntOrNull()?:0)>0,modifier=Modifier.fillMaxWidth()){Text("确认添加碎片")}
+            Button(onClick={try{db.addShard(role!!.id,rarity,name.trim(),amount.toInt());name="";onRefresh();onNotice("碎片已添加，已有库存会自动累加")}catch(_:Exception){onNotice("请输入有效的正整数")}},enabled=role!=null&&name.isNotBlank()&&(amount.toIntOrNull()?:0)>0,modifier=Modifier.fillMaxWidth()){Text("确认添加碎片")}
             Text("同一角色、同一稀有度、同一式神自动合并；SP 与 SSR 独立。",fontSize=11.sp,color=Muted)
         } }
         item { CardBox { Row(horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){SectionTitle("碎片库存明细","${rows.size} 种");TextButton(onClick={expanded=!expanded}){Text(if(expanded)"收起" else "展开")}} } }
