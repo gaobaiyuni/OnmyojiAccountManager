@@ -113,7 +113,7 @@ fun ManagerApp(load: (String) -> String?, save: (String, String) -> Unit) {
         OutlinedTextField(value=value,onValueChange=onValue,label={Text(label)},modifier=Modifier.fillMaxWidth())
     }
     @Composable fun SummaryCard(r:Role) {
-        Card(Modifier.fillMaxWidth().padding(vertical=4.dp),onClick={selectedId=r.id;page="资源管理"}) {
+        Card(onClick={selectedId=r.id;page="资源管理"},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Text(r.name,style=MaterialTheme.typography.titleMedium)
                 Text("${r.group} · ${r.channel} · ${r.server}")
