@@ -40,7 +40,7 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/OnmyojiAccountManager-v1.5-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/OnmyojiAccountManager-v1.6-build${{ github.run_number }}.apk"
           ls -lh dist
 
       - name: Upload APK artifact
@@ -53,10 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.5-build${{ github.run_number }}"
+          TAG="v1.6-build${{ github.run_number }}"
           gh release create "$TAG" dist/*.apk \
             --repo "${{ github.repository }}" \
-            --title "阴阳师多账号管家 v1.5 固定签名版 (build ${{ github.run_number }})" \
-            --notes "自动构建产物：Android 精简版 APK（固定签名，可覆盖升级安装，R8 压缩）。此版起所有后续版本使用同一签名，升级不再需要卸载。" \
+            --title "阴阳师多账号管家 v1.6 固定签名版 (build ${{ github.run_number }})" \
+            --notes "自动构建产物：Android 精简版 APK（固定签名，可覆盖升级安装，R8 压缩）。本版为源码整理重写版，选择器按需显示，角色删除改为居中确认对话框。" \
             --latest
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
