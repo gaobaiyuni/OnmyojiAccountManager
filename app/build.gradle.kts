@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.onmyoji"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.5.0"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -22,11 +22,22 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("signing/onmyoji-release.p12")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "OnmyojiFixedKey2026"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "onmyoji"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD") ?: "OnmyojiFixedKey2026"
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }

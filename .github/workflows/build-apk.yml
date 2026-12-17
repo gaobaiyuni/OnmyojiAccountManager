@@ -23,29 +23,39 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > signing/onmyoji-release.p12
+          ls -l signing/onmyoji-release.p12
+
+      - name: Build release APK (fixed signing)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/OnmyojiAccountManager-v1.4-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/OnmyojiAccountManager-v1.5-build${{ github.run_number }}.apk"
           ls -lh dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OnmyojiAccountManager-debug-apk
+          name: OnmyojiAccountManager-release-apk
           path: dist/*.apk
 
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.4-build${{ github.run_number }}"
+          TAG="v1.5-build${{ github.run_number }}"
           gh release create "$TAG" dist/*.apk \
             --repo "${{ github.repository }}" \
-            --title "阴阳师多账号管家 v1.4 精简版 (build ${{ github.run_number }})" \
-            --notes "自动构建产物：Android 精简版 APK（debug 签名，R8 压缩，直接安装到手机测试）。" \
+            --title "阴阳师多账号管家 v1.5 固定签名版 (build ${{ github.run_number }})" \
+            --notes "自动构建产物：Android 精简版 APK（固定签名，可覆盖升级安装，R8 压缩）。此版起所有后续版本使用同一签名，升级不再需要卸载。" \
             --latest
           echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
