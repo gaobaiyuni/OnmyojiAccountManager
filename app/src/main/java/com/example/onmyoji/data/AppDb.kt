@@ -72,12 +72,10 @@ class AppDb(context: Context) : SQLiteOpenHelper(context, "onmyoji_manager.db", 
     }
     fun updateShard(id:Long,amount:Int) { if(amount>=0) writableDatabase.execSQL("UPDATE shards SET amount=? WHERE id=?",arrayOf(amount,id)) }
     fun deleteShard(id:Long) { writableDatabase.delete("shards","id=?",arrayOf(id.toString())) }
-    fun allShards(rarity:String):List<Pair<String,Int>> = readableDatabase.rawQuery("SELECT name,SUM(amount) FROM shards WHERE rarity=? AND amount>0 GROUP BY name ORDER BY name",arrayOf(rarity)).use { c -> buildList { while(c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
+    fun allShards(rarity:String):List<Pair<String,Int>> = readableDatabase.rawQuery("SELECT name,SUM(amount) FROM shards WHERE rarity=? GROUP BY name ORDER BY name",arrayOf(rarity)).use { c -> buildList { while(c.moveToNext()) add(c.getString(0) to c.getInt(1)) } }
     fun shardsForName(rarity:String,name:String):List<Pair<Role,Int>> {
         val result=mutableListOf<Pair<Role,Int>>()
-        readableDatabase.rawQuery("SELECT r.id,r.type,r.login,r.server,r.name,r.flower,s.amount FROM roles r JOIN shards s ON s.role_id=r.id WHERE s.rarity=? AND s.name=? AND s.amount>0 ORDER BY r.type,r.login,r.server",arrayOf(rarity,name)).use { c ->
-            while(c.moveToNext()) result.add(Role(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getInt(5)==1) to c.getInt(6))
-        }
+        roles().forEach { r -> val amount=readableDatabase.rawQuery("SELECT COALESCE(SUM(amount),0) FROM shards WHERE role_id=? AND rarity=? AND name=?",arrayOf(r.id.toString(),rarity,name)).use { c-> if(c.moveToFirst()) c.getInt(0) else 0 }; if(amount>0) result.add(r to amount) }
         return result
     }
 }
